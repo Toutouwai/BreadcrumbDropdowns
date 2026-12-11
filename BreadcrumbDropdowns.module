@@ -365,7 +365,9 @@ class BreadcrumbDropdowns extends WireData implements Module, ConfigurableModule
 		$url = $this->getPageEditBreadcrumbUrl($page);
 		$label = $this->getBreadcrumbLabel($page);
 		if($this->use_status_styling) $label = $this->getStatusLabel($page, $label);
-		$out .= "<li><span class='dropdown-toggle'><i class='fa fa-fw fa-angle-right'></i></span><a href='$url'>$label</a>";
+		// A link that opens the page tree at the edited page is only useful when the page has children
+		if(strpos($url, '?open=') === false || $page->numChildren) $label = "<a href='$url'>$label</a>";
+		$out .= "<li><span class='dropdown-toggle'><i class='fa fa-fw fa-angle-right'></i></span>$label";
 		$out .= $this->getBreadcrumbDropdown($page) . "</li>";
 
 		// Add children as last dropdown
