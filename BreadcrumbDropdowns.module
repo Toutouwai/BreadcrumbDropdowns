@@ -333,16 +333,19 @@ class BreadcrumbDropdowns extends WireData implements Module, ConfigurableModule
 			$out .= "<li>" . $atu->renderQuickTreeLink() . "</li>";
 		}
 
-		$is_process_user = $this->wire()->process == 'ProcessUser';
+		// ProcessUser: when the user lives under the admin the breadcrumbs are admin pages (Access > Users),
+		// so the AdminThemeUikit default breadcrumbs are used. A user with an alternate parent outside the
+		// admin gets one breadcrumb per parent from the core (processwire/processwire@755747f), the same as ProcessPageEdit.
+		$is_admin_user = $this->wire()->process == 'ProcessUser' && $this->isAdminPage($page);
 		$breadcrumbs = $this->wire()->breadcrumbs;
 		$bc_count = $breadcrumbs->count;
 		$i = 1;
 		foreach($breadcrumbs as $breadcrumb) {
-			if($is_process_user) {
-				// ProcessUser: use AdminThemeUikit default breadcrumb
+			if($is_admin_user) {
+				// ProcessUser, user under the admin: use AdminThemeUikit default breadcrumb
 				$out .= $this->atuBreadcrumb($breadcrumb);
 			} else {
-				// ProcessPageEdit: breadcrumb dropdowns
+				// ProcessPageEdit, or ProcessUser with a user outside the admin: breadcrumb dropdowns
 				// Try and get corresponding parent page
 				$parent = $parents->eq($bc_count - $i);
 				$i++;
@@ -384,12 +387,29 @@ class BreadcrumbDropdowns extends WireData implements Module, ConfigurableModule
 	 * @return string
 	 */
 	protected function getPageEditBreadcrumbUrl(Page $page) {
-		$settings = $this->wire()->config->pageEdit;
-		if(!empty($settings['editCrumbs']) && $page->editable()) {
+		$config = $this->wire()->config;
+		$settings = $config->pageEdit;
+		$edit = !empty($settings['editCrumbs']) && $page->editable();
+		// In ProcessUser the relative URLs below resolve to the user editor and the users list,
+		// which is wrong for a page that lives in the page tree (a parent that is not a user, or the tree itself)
+		if($this->wire()->process == 'ProcessUser' && !$this->isAdminPage($page)) {
+			return $edit ? $page->editUrl() : $config->urls->admin . "page/?open=$page->id";
+		}
+		if($edit) {
 			return "./?id=$page->id";
 		} else {
 			return "../?open=$page->id";
 		}
+	}
+
+	/**
+	 * Is the page the admin root or somewhere under it?
+	 *
+	 * @param Page $page
+	 * @return bool
+	 */
+	protected function isAdminPage(Page $page) {
+		return $page->rootParent()->id == $this->wire()->config->adminRootPageID;
 	}
 
 	/**
